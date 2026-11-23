@@ -5,7 +5,7 @@ from uuid import UUID
 class UserCreate(BaseModel):
     name: str
     email: EmailStr
-    phone: str
+    phone: Optional[str] = None
     password: str
     role: str
     business_name: Optional[str] = None
@@ -42,3 +42,7 @@ class ResetPasswordRequest(BaseModel):
     email: EmailStr
     token: str
     new_password: str
+
+class GoogleAuthRequest(BaseModel):
+    credential: str
+    role: str = "client"  # "client" | "agent"

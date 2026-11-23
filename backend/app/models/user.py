@@ -10,8 +10,8 @@ class User(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String, nullable=False)
     email = Column(String, unique=True, nullable=False)
-    phone = Column(String, nullable=False)
-    password = Column(String, nullable=False)
+    phone = Column(String, nullable=True)
+    password = Column(String, nullable=True)
     role = Column(String, nullable=False)  # "client" | "agent" | "admin"
     status = Column(String, default="active")  # "active" | "pending" | "suspended"
 

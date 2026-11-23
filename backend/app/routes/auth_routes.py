@@ -1,3 +1,6 @@
+import os
+from google.oauth2 import id_token
+from google.auth.transport import requests as google_requests
 from datetime import datetime, timedelta
 import secrets
 
@@ -120,7 +123,7 @@ def reset_password(payload: schemas.ResetPasswordRequest, db: Session = Depends(
 def login_user(credentials: schemas.LoginRequest, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.email == credentials.email).first()
 
-    if not user or not verify_password(credentials.password, user.password):
+    if not user or not user.password or not verify_password(credentials.password, user.password):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     token = create_access_token({"sub": str(user.id), "role": user.role})
@@ -130,3 +133,42 @@ def login_user(credentials: schemas.LoginRequest, db: Session = Depends(get_db))
         "token_type": "bearer",
         "user": user,
     }
+
+@router.post("/google", response_model=schemas.TokenResponse)
+def google_auth(payload: schemas.GoogleAuthRequest, db: Session = Depends(get_db)):
+    try:
+        info = id_token.verify_oauth2_token(
+            payload.credential,
+            google_requests.Request(),
+            os.getenv("GOOGLE_CLIENT_ID"),
+        )
+    except ValueError:
+        raise HTTPException(status_code=401, detail="Invalid Google token")
+
+    if not info.get("email_verified"):
+        raise HTTPException(status_code=400, detail="Google email not verified")
+
+    email = info["email"]
+    user = db.query(models.User).filter(models.User.email == email).first()
+
+    if not user:
+        role = payload.role if payload.role in ("client", "agent") else "client"
+        user = models.User(
+            name=info.get("name") or email.split("@")[0],
+            email=email,
+            phone=None,
+            password=None,
+            role=role,
+            status="pending" if role == "agent" else "active",
+            is_verified="true",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    elif user.is_verified != "true":
+        user.is_verified = "true"
+        db.commit()
+
+    token = create_access_token({"sub": str(user.id), "role": user.role})
+
+    return {"access_token": token, "token_type": "bearer", "user": user}
