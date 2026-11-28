@@ -15,7 +15,7 @@ class UserResponse(BaseModel):
     id: UUID
     name: str
     email: str
-    phone: str
+    phone: Optional[str] = None
     role: str
     status: str
 
